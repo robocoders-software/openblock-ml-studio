@@ -6,7 +6,7 @@ import AudioTrainingPage from '../audio-training-page/audio-training-page.jsx';
 import TextTrainingPage  from '../text-training-page/text-training-page.jsx';
 import openblockLogo from '../openblock-logo.svg';
 import MLLoader from '../ml-loader/ml-loader.jsx';
-import Spinner from 'openblock-gui/src/components/spinner/spinner.jsx';
+import Spinner from '../spinner/spinner.jsx';
 
 import {
     getMobileNet,

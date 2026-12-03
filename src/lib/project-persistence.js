@@ -358,3 +358,51 @@ export const loadTextProject = async (projectId) => {
         modelRestored
     };
 };
+
+/* ═══════════════════════════════════════════════════════════════
+   WEB: activate a model that is already stored in this browser
+═══════════════════════════════════════════════════════════════ */
+
+/**
+ * Make a stored model the active one for the blocks editor — the same thing the
+ * desktop's loadXxxProject functions do once main has handed them the metadata,
+ * without the Electron round-trip. `meta` is {id, name, type, labels, trained}.
+ * Untrained models still get their type/labels set so the right blocks show.
+ * Resolves true when a trained classifier was loaded.
+ */
+export const activateStoredModel = async meta => {
+    const projectId = meta.id;
+    const labels = sanitizeLabels(meta.labels || []);
+    const base = {projectId, projectName: meta.name || '', type: meta.type || 'images', labels};
+    if (!meta.trained) {
+        setActiveModel({...base, trainingStatus: 'idle'});
+        return false;
+    }
+    try {
+        if (base.type === 'sounds') {
+            const cls = await loadSoundClassifier(projectId, labels);
+            if (cls) {
+                setActiveModel({...base, trainingStatus: 'ready', startListening, stopListening});
+                return true;
+            }
+        } else if (base.type === 'text') {
+            const cls = await loadTextClassifier(projectId, labels);
+            if (cls) {
+                setActiveModel({...base, trainingStatus: 'ready', classifyText});
+                return true;
+            }
+        } else {
+            const mobileNet = await getMobileNet();
+            const classifier = await loadImageClassifier(projectId, labels);
+            if (classifier) {
+                setActiveModel({...base, trainingStatus: 'ready', classifier, mobileNet});
+                return true;
+            }
+        }
+    } catch (e) {
+        console.warn('[persistence] activateStoredModel failed:', e.message);
+    }
+    // Model files missing/unreadable — keep the right block type, no predictions.
+    setActiveModel({...base, trainingStatus: 'idle'});
+    return false;
+};

@@ -4,7 +4,7 @@
      'models'  – key = "knn:{projectId}"          value = serialized JSON string
    ─────────────────────────────────────────────────────────────── */
 const DB_NAME    = 'openblock_ml_studio';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let dbPromise = null;
 
@@ -14,7 +14,7 @@ const getDB = () => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = evt => {
             const db = evt.target.result;
-            ['images', 'models', 'audio-samples', 'audio-thumbs', 'audio-blobs'].forEach(name => {
+            ['images', 'models', 'audio-samples', 'audio-thumbs', 'audio-blobs', 'files'].forEach(name => {
                 if (!db.objectStoreNames.contains(name)) {
                     db.createObjectStore(name);
                 }
@@ -68,6 +68,16 @@ export const idbGetAllKeys = async (store, prefix) => {
     });
 };
 
+/* ── Generic file storage (project.json / labels.json etc.) ── */
+export const idbPutFile = async (projectId, rel, data) => {
+    await idbPut('files', `${projectId}:${rel}`, data);
+};
+
+export const idbGetFile = async (projectId, rel) => {
+    const v = await idbGet('files', `${projectId}:${rel}`);
+    return v === undefined ? null : v;
+};
+
 /* ── Convenience: save / load / delete all images for a project ── */
 export const saveImageToIDB = async (projectId, id, dataUrl) => {
     await idbPut('images', `${projectId}:${id}`, { data: dataUrl });
@@ -102,6 +112,8 @@ export const deleteProjectIDB = async (projectId) => {
     for (const k of thumbKeys) await idbDelete('audio-thumbs', k);
     const blobKeys  = await idbGetAllKeys('audio-blobs', `${projectId}:`);
     for (const k of blobKeys) await idbDelete('audio-blobs', k);
+    const fileKeys  = await idbGetAllKeys('files', `${projectId}:`);
+    for (const k of fileKeys) await idbDelete('files', k);
     await idbDelete('models', `knn:${projectId}`);
     await idbDelete('models', `knn:text:${projectId}`);
     await idbDelete('models', `knn:numbers:${projectId}`);

@@ -1,0 +1,45 @@
+/* Local copy of openblock-gui's info/small spinner variant (the only ones ML Studio uses).
+   Kept local instead of importing 'openblock-gui/src/components/spinner/spinner.jsx' because
+   that reverse import only resolves when both packages are siblings under a third host (as in
+   openblock-desktop) — it breaks when openblock-gui itself is the top-level build pulling in
+   openblock-ml-studio as a dependency (the web build). */
+.spinner {
+    width: 1.25rem;
+    height: 1.25rem;
+    display: inline-block;
+    position: relative;
+    border-radius: 50%;
+    border-width: .1875rem;
+    border-style: solid;
+    border-color: hsla(0, 100%, 100%, 0.25);
+    box-sizing: content-box;
+}
+
+.spinner::after {
+    position: absolute;
+    top: -.1875rem;
+    left: -.1875rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    content: '';
+    border-radius: 50%;
+    display: block;
+    border: .1875rem solid transparent;
+    border-top-color: hsla(0, 100%, 100%, 1);
+    animation: spin 1.5s cubic-bezier(0.4, 0.1, 0.4, 1) infinite;
+}
+
+.small {
+    width: .5rem;
+    height: .5rem;
+}
+
+.small::after {
+    width: .5rem;
+    height: .5rem;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}

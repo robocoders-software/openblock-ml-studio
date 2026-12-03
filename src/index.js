@@ -10,4 +10,11 @@ export {default as MLTrainingPage}     from './components/ml-training-page/ml-tr
 export * from './lib/ml-engine.js';
 
 /* Persistence helpers (load functions call setActiveModel internally) */
-export {loadImageProject, loadAudioProject, loadTextProject} from './lib/project-persistence.js';
+export {loadImageProject, loadAudioProject, loadTextProject, activateStoredModel} from './lib/project-persistence.js';
+
+/* Browser-native .rcml import/export (works without Electron) */
+export {
+    exportProjectToRcml, importRcmlFile,
+    ML_PROJECTS_STORAGE_KEY, ML_PROJECTS_CHANGED_EVENT, loadWebMLProjects, addWebMLProject,
+    readModelRef, addModelRefToProject
+} from './lib/rcml-bundle.js';

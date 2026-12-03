@@ -2,7 +2,7 @@
 import PropTypes from 'prop-types';
 import styles from './text-training-page.css';
 import openblockLogo from '../openblock-logo.svg';
-import Spinner from 'openblock-gui/src/components/spinner/spinner.jsx';
+import Spinner from '../spinner/spinner.jsx';
 import MLLoader from '../ml-loader/ml-loader.jsx';
 
 import {

@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import Spinner from 'openblock-gui/src/components/spinner/spinner.jsx';
+import Spinner from '../spinner/spinner.jsx';
 
 /* Lightweight, blocking loader shown while a short action runs (upload, save, delete, …).
    Distinct from MLLoader (the full-screen branded loader used for model load/training):

@@ -15,16 +15,34 @@ import {
     getImageFromFS, saveImageToFS
 } from './ml-fs.js';
 
+const _hasIpc = () => {
+    try { return Boolean(window.require('electron').ipcRenderer); } catch (_) { return false; }
+};
+
+/* Electron: read/write model.json+weights.bin via IPC to <userData>/ml-projects.
+   Browser: TF.js's native IndexedDB IOHandler (tf.io.browserIndexedDB) — no custom code. */
+const modelIO = (projectId, subDir) =>
+    _hasIpc() ? makeFSModelHandler(projectId, subDir) : `indexeddb://ml-${subDir}-${projectId}`;
+
 /* ── Singletons ── */
 let _tf         = null;
 let _mobileNet  = null;   // the wrapped backbone object (has .infer())
 let _mobileNetP = null;
 
-/* ── Local model: loaded via Electron custom protocol (no HTTP server required).
+/* Electron serves the bundled ML assets (external-resources/) through the
+   robocoders-resource:// protocol and a local resource server; a plain browser can
+   reach neither, so the web build ships the same files under static/ml-resources/
+   (copied by openblock-gui's webpack config) and loads them over normal HTTP(S). */
+const IN_ELECTRON = _hasIpc();
+const webResourceUrl = rel => new URL(`static/ml-resources/${rel}`, window.location.href).href;
+
+/* ── Local model: Electron custom protocol, or static files on the web.
    Files live in external-resources/models/mobilenet_v1_0.25_224/
    Run  scripts/download-mobilenet.js  once to populate that directory.
 ── */
-const LOCAL_MOBILENET_URL  = 'robocoders-resource://models/mobilenet_v1_0.25_224/model.json';
+const LOCAL_MOBILENET_URL = IN_ELECTRON ?
+    'robocoders-resource://models/mobilenet_v1_0.25_224/model.json' :
+    webResourceUrl('models/mobilenet_v1_0.25_224/model.json');
 const MOBILENET_INPUT_SIZE = 224;
 const EMBEDDING_LAYER_NAME = 'global_average_pooling2d_1';   // output: [batch, 256]
 
@@ -280,7 +298,7 @@ export const trainImages = async (
     ys.dispose();
 
     /* ── Persist head to filesystem ── */
-    await head.save(makeFSModelHandler(projectId, 'image-model'));
+    await head.save(modelIO(projectId, 'image-model'));
     await fsWriteFile(projectId, 'image-model/labels.json', JSON.stringify(labels));
 
     return wrapHead(head, labels);
@@ -343,7 +361,7 @@ export const evaluateImageModel = async (labels, trainingData, projectId, classi
 export const loadImageClassifier = async (projectId, labels) => {
     try {
         const tf       = await getTF();
-        const head     = await tf.loadLayersModel(makeFSModelHandler(projectId, 'image-model'));
+        const head     = await tf.loadLayersModel(modelIO(projectId, 'image-model'));
         const lblRaw   = await fsReadFile(projectId, 'image-model/labels.json');
         const savedLbl = lblRaw
             ? JSON.parse(Buffer.from(lblRaw).toString('utf8'))
@@ -390,7 +408,9 @@ export { saveImageToFS, getImageFromFS, fsDeleteProject as deleteProjectFS } fro
    ════════════════════════════════════════════════════════════════ */
 
 // speech-commands.min.js loaded via <script> tag — custom protocol works fine here.
-const SPEECH_COMMANDS_URL = 'robocoders-resource://libs/speech-commands.min.js';
+const SPEECH_COMMANDS_URL = IN_ELECTRON ?
+    'robocoders-resource://libs/speech-commands.min.js' :
+    webResourceUrl('libs/speech-commands.min.js');
 
 const _getIpc = () => {
     try { return window.require('electron').ipcRenderer; } catch (_) { return null; }
@@ -401,8 +421,12 @@ const _getIpc = () => {
 // bundled files from disk with no internet required. This is the only reliable approach for
 // this library since passing raw ModelArtifacts via IPC causes binary serialization issues
 // that corrupt the model and break transfer-learning layer freezing.
-const BROWSER_FFT_MODEL_URL = 'http://localhost:20112/models/speech-commands-browser-fft/model.json';
-const BROWSER_FFT_META_URL  = 'http://localhost:20112/models/speech-commands-browser-fft/metadata.json';
+const BROWSER_FFT_MODEL_URL = IN_ELECTRON ?
+    'http://localhost:20112/models/speech-commands-browser-fft/model.json' :
+    webResourceUrl('models/speech-commands-browser-fft/model.json');
+const BROWSER_FFT_META_URL  = IN_ELECTRON ?
+    'http://localhost:20112/models/speech-commands-browser-fft/metadata.json' :
+    webResourceUrl('models/speech-commands-browser-fft/metadata.json');
 
 let _scLib            = null;   // window.speechCommands
 let _baseRecognizer   = null;   // singleton base recognizer
@@ -695,7 +719,7 @@ export const trainSounds = async (labels, trainingData, projectId, onStatus, onP
 
     await _transferRec.train(trainCfg);
 
-    await _transferRec.save(makeFSModelHandler(projectId, 'audio-model'));
+    await _transferRec.save(modelIO(projectId, 'audio-model'));
     await fsWriteFile(projectId, 'audio-model/labels.json', JSON.stringify(labels));
     onStatus && onStatus('Training Complete');
     onProgress && onProgress(100);
@@ -705,7 +729,7 @@ export const trainSounds = async (labels, trainingData, projectId, onStatus, onP
 export const loadSoundClassifier = async (projectId, labels) => {
     try {
         if (!_transferRec) return null;
-        await _transferRec.load(makeFSModelHandler(projectId, 'audio-model'));
+        await _transferRec.load(modelIO(projectId, 'audio-model'));
         _transferRec.words = Array.from(labels).sort();
         return _transferRec;
     } catch (_) {
@@ -819,7 +843,7 @@ export const loadAudioModelFromArtifacts = async (modelJsonStr, weightData, labe
     if (!projectId) return false;
     try {
         const model = await _modelFromArtifacts(modelJsonStr, weightData);
-        await model.save(makeFSModelHandler(projectId, 'audio-model'));
+        await model.save(modelIO(projectId, 'audio-model'));
         model.dispose();
         await fsWriteFile(projectId, 'audio-model/labels.json', JSON.stringify(labels));
         return true;

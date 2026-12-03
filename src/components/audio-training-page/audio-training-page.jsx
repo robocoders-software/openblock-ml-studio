@@ -5,7 +5,7 @@ import showAppDialog from '../../lib/app-dialog-service.js';
 import openblockLogo from '../openblock-logo.svg';
 import MLLoader from '../ml-loader/ml-loader.jsx';
 import LoaderOverlay from '../loader-overlay/loader-overlay.jsx';
-import Spinner from 'openblock-gui/src/components/spinner/spinner.jsx';
+import Spinner from '../spinner/spinner.jsx';
 
 import {
     initSpeechCommands,
